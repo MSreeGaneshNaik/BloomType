@@ -101,7 +101,7 @@ The snippet is self-contained (about 42 KB) and only fetches its typeface from G
 
 ## Private by design
 
-BloomType has no server, no account and no analytics. Your word is drawn in your browser and never leaves it. The only outside requests are Google Fonts for the typefaces and, when you export a video or a zip, two small libraries from jsDelivr.
+BloomType has no server, no account and no analytics. Your word is drawn in your browser and never leaves it. The only outside request is Google Fonts for the typefaces; the two small export libraries ship with the site.
 
 ## Shortcuts
 
@@ -119,7 +119,7 @@ cd BloomType
 npx serve .            # or just open index.html in a browser
 ```
 
-Then open `/test.html` to run the checks: every garden and motion loops without a seam, embed code survives any word, and two embeds on one page stay in their own boxes.
+Then open `/test.html` to run the checks: every garden and motion loops without a seam, embed code survives any word, two embeds on one page stay in their own boxes, saved settings from any version open on a drawn poster, the poster scrolls on phones, and exports load from the site itself.
 
 There is no build step and no framework — one HTML file, about 1,300 lines.
 
@@ -128,16 +128,18 @@ There is no build step and no framework — one HTML file, about 1,300 lines.
 | [`index.html`](index.html) | The whole app. `<script id="bloom-engine">` is the engine: letter outlines as distance fields, climbing growth, the flowers, the motions and the renderer. The script after it is the editor: the panel, the live preview and every export. The engine is also what the HTML file and embed code ship. |
 | [`test.html`](test.html) | The checks, in one page with no dependencies |
 | [`assets/`](assets) | The Jericho petal mark as a vector (`icon.svg`, also the favicon) and a 1024 px PNG, plus the README media: a retina screenshot, a supersampled garden grid and the demo as a full-colour animated WebP |
+| [`assets/vendor/`](assets/vendor) | The two export libraries, pinned and unmodified with their licences: fflate 0.8.2 (zip) and mp4-muxer 5.1.3 (MP4). They load only when you export |
 | [`.nojekyll`](.nojekyll) | Tells GitHub Pages to serve the files as they are |
 
 ## Good to know
 
 - Up to three lines of 16 characters; press <kbd>Enter</kbd> for a new line. Emoji are not allowed.
 - Your last word, garden and settings are remembered in your browser.
-- MP4 export needs WebCodecs (current Chrome, Edge, Safari and Firefox). Browsers without it record a WebM instead.
+- MP4 export needs WebCodecs (current Chrome, Edge, Safari and Firefox). Browsers without it record the loop in real time instead: a WebM, or an MP4 in Safari.
+- On a phone, swipe over the poster to scroll to the controls, or tap it to type.
 - Lighthouse, measured locally: Performance 95+ on mobile and 100 on desktop; Accessibility, Best Practices and SEO 100.
 - Hosted on GitHub Pages from the `main` branch.
 
 ## Credits
 
-BloomType is made by Jericho, and the petal mark is Jericho's. The idea of flowers growing around typed words was inspired by Type Garden. BloomType is an independent, from-scratch implementation; no code from Type Garden was used. Typefaces come from Google Fonts, and the MP4 and zip exports use mp4-muxer and fflate (both MIT).
+BloomType is made by Jericho, and the petal mark is Jericho's. The idea of flowers growing around typed words was inspired by Type Garden. BloomType is an independent, from-scratch implementation; no code from Type Garden was used. Typefaces come from Google Fonts, and the MP4 and zip exports use mp4-muxer and fflate (both MIT, bundled in `assets/vendor/`).
