@@ -19,7 +19,7 @@
 </head>
 <body>
 <h1 id="title">Running checks…</h1>
-<p>Serve the folder (for example <code>npx serve .</code>) and open <code>/test.html</code>. Nothing here touches your saved settings.</p>
+<p>Serve the folder (for example <code>npx serve .</code>) and open <code>/test.html</code>. Your saved settings are put back after the checks.</p>
 <ol id="list"></ol>
 <div id="embeds" aria-label="Two copies of the same embed"></div>
 <iframe id="app" src="index.html" title="BloomType under test"></iframe>
@@ -72,6 +72,31 @@ document.getElementById('app').addEventListener('load', async () => {
   check('two embeds on one page each get their own canvas', counts.length === 2 && counts.every(n => n === 1), JSON.stringify(counts));
 
   Object.assign(B.S, saved); B.plantCache.clear();
+
+  // 4. On a phone, a vertical swipe over the poster scrolls the page instead of being swallowed.
+  check('the poster lets vertical swipes scroll the page', win.getComputedStyle(win.document.getElementById('cv')).touchAction.includes('pan-y'));
+
+  // 5. Exports load their libraries from this site, not from a third-party CDN.
+  check('export libraries are served from this site', [...win.document.scripts].every(s => !/cdn\.jsdelivr|unpkg/.test(s.src)) && !/cdn\.jsdelivr|unpkg/.test(win.document.querySelector('script:not([id])').textContent));
+
+  // 6. Stale, emptied or hand-edited saved settings never leave the page blank or broken. Your own saved settings are put back after.
+  const KEY = 'bloomtype.v2', keep = localStorage.getItem(KEY);
+  for (const [name, bad] of [['an emptied word', { word: '' }], ['corrupt values', { word: null, font: 'gone', palette: 7, motion: 'spin', ratio: {}, style: 'meadow', intensity: 'x' }]]) {
+    localStorage.setItem(KEY, JSON.stringify(bad));
+    const f = document.createElement('iframe'); f.title = 'restore check'; f.src = 'index.html';
+    const loaded = new Promise(r => f.addEventListener('load', r)); document.body.appendChild(f); await loaded;
+    const w = f.contentWindow;
+    for (let i = 0; i < 100 && !(w.__bloom && w.document.fonts.status === 'loaded'); i++) await new Promise(r => setTimeout(r, 50));
+    await new Promise(r => setTimeout(r, 300));
+    // a page that crashed on load never sets __bloom; one that opened blank draws no ink
+    const S2 = w.__bloom && w.__bloom.S; let ink = 0;
+    if (S2) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 480, 300); x.setTransform(0.5, 0, 0, 0.5, 0, 0); w.__bloom.render(x, 960, 600, 0.5, false, 0);
+      const d = x.getImageData(0, 0, 480, 300).data; for (let i = 0; i < d.length; i += 4 * 61) if (Math.abs(d[i] - d[0]) + Math.abs(d[i+1] - d[1]) + Math.abs(d[i+2] - d[2]) > 40) ink++; }
+    check(`saved settings with ${name} still open on a drawn poster`, !!S2 && typeof S2.word === 'string' && S2.word.trim().length > 0 && ink > 50, `word "${S2 && S2.word}", ${ink} inked samples`);
+    f.remove();
+  }
+  if (keep === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, keep);
+
   const ok = results.every(Boolean);
   document.getElementById('title').textContent = ok ? `All ${results.length} checks pass` : `${results.filter(r => !r).length} of ${results.length} checks fail`;
   document.title = ok ? 'BloomType checks: pass' : 'BloomType checks: FAIL';
