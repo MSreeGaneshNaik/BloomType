@@ -2,7 +2,7 @@
   <img src="assets/icon.svg" width="128" height="128" alt="The Jericho petal mark: six white petals on a tomato-red glass tile">
 </p>
 
-<h1 align="center">BloomType <sub>by Jericho</sub></h1>
+<h1 align="center">BloomType</h1>
 
 <p align="center">
   Type a word. A garden grows around it.<br>
@@ -140,4 +140,4 @@ There is no build step and no framework — one HTML file, about 1,300 lines.
 
 ## Credits
 
-BloomType is made by Jericho, and the petal mark is Jericho's. The idea of flowers growing around typed words was inspired by Type Garden. BloomType is an independent, from-scratch implementation; no code from Type Garden was used. Typefaces come from Google Fonts, and the MP4 and zip exports use mp4-muxer and fflate (both MIT).
+The petal mark is Jericho's. The idea of flowers growing around typed words was inspired by Type Garden. BloomType is an independent, from-scratch implementation; no code from Type Garden was used. Typefaces come from Google Fonts, and the MP4 and zip exports use mp4-muxer and fflate (both MIT).
