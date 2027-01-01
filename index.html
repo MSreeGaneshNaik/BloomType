@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Type a word and grow a living garden around it. Roses, blossom or meadow; export MP4, PNG frames, HTML or embed code.">
+<meta name="description" content="Type a word and grow a living garden around it. Roses, tulips, daisies, wisteria or blossom; export MP4, PNG frames, HTML or embed code.">
 <meta property="og:title" content="BloomType">
 <meta property="og:description" content="Type a word and grow a living garden around it.">
 <meta property="og:image" content="https://msreeganeshnaik.github.io/BloomType/assets/preview.png">
@@ -145,7 +145,7 @@ button{cursor:pointer}
 
 /* ---------- stage ---------- */
 .stage{position:relative;background:var(--stage);transition:background .45s ease;overflow:hidden;min-width:0;cursor:text}
-#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y} /* on phones a vertical swipe over the poster must still scroll the page */
 .float{position:absolute;display:flex;align-items:center;gap:6px;background:rgba(10,10,10,.82);color:var(--text);border-radius:999px;padding:5px;z-index:3;cursor:default}
 .float button{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:50%;background:none;transition:background .15s}
 .float button:hover{background:rgba(255,255,255,.1)}
@@ -865,7 +865,7 @@ function liveVis(key, target){
   v += (target - v) * (1 - Math.exp(-frameDt/340)); if (Math.abs(target-v) < 0.002) v = target;
   visMap.set(key, v); return v;
 }
-function resprout(stagger=110){ const now = performance.now(); births = [...S.word].map((_,k)=> now + k*stagger); }
+function resprout(stagger=110){ const now = performance.now(); births = S.word.split('').map((_,k)=> now + k*stagger); }
 
 /* =========================================================
    Render one frame into ctx at W×H pixels (the frame recomposes to fit).
@@ -920,12 +920,15 @@ function render(ctx, W, H, u, live, now, transparent){
 /* =========================================================
    App: live preview, controls, export.
    ========================================================= */
-try { const saved = JSON.parse(localStorage.getItem('bloomtype.v2') || 'null'); if (saved) Object.assign(S, saved); } catch(e) {}
+const DEFAULTS = { ...S };
+try { const saved = JSON.parse(localStorage.getItem('bloomtype.v2') || 'null'); if (saved && typeof saved === 'object') Object.assign(S, saved); } catch(e) {}
 function persist(){ try { localStorage.setItem('bloomtype.v2', JSON.stringify(S)); } catch(e) {} if (codeOpen) refreshCode(); }
+// saved settings may come from an older version (e.g. the removed 'meadow') or be edited by hand: keep only what this version knows
+for (const [k, list] of [['palette',PALETTES], ['motion',MOTIONS], ['style',STYLES], ['font',FONTS], ['ratio',RATIOS]]) if (!list.some(x => x.id === S[k])) S[k] = DEFAULTS[k];
+if (typeof S.seed !== 'number') S.seed = DEFAULTS.seed;
 
 /* Intensity sets the garden's fullness; each regrow adds a little randomness around it. */
-if (typeof S.intensity !== 'number') S.intensity = 0.45;
-if (!STYLES.some(x => x.id === S.style)) S.style = 'rose';   // e.g. a saved 'meadow' from an older version
+S.intensity = typeof S.intensity === 'number' ? clamp(S.intensity) : 0.45;
 if (typeof S.jitter !== 'number') S.jitter = 1;
 function densityOf(){ return +(lerp(0.3, 2.4, Math.pow(S.intensity, 1.1)) * S.jitter).toFixed(3); }
 S.density = densityOf();
@@ -965,7 +968,7 @@ function tick(now){
 let statsKey = '';
 function updateStats(){
   const key = [S.seed, S.word, S.density, S.style, S.font].join('|');
-  if (key === statsKey || ![...S.word].every((ch, k) => plantCache.has(plantKey(ch, k)))) return;
+  if (key === statsKey || !S.word.split('').every((ch, k) => plantCache.has(plantKey(ch, k)))) return;   // same per-unit indexing as render()
   statsKey = key;
   const n = S.word.length; let plants=0, flowers=0, buds=0, curls=0, leaves=0;
   const tally = k => { if (isBloom(k)) flowers++; else if (k==='bud'||k==='sbud'||k==='tbud') buds++; else if (k==='curl') curls++; };
@@ -987,7 +990,7 @@ showIntensity();
 /* ---------- word editing ---------- */
 // no emoji: pictographs, skin tones, flags, joiners and variation selectors are stripped on input and paste
 const stripEmoji = t => t.replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200D\uFE0F\u20E3]/gu, '');
-const cleanWord = t => stripEmoji(t.replace(/[\r\t]/g,'')).split('\n').slice(0,3).map(l => l.slice(0,16)).join('\n');
+const cleanWord = t => stripEmoji(t.replace(/[\r\t]/g,'')).split('\n').slice(0,3).map(l => Array.from(l).slice(0,16).join('')).join('\n');   // cut by whole characters, never half of one
 function setWord(next){
   const raw = next; next = cleanWord(raw);
   if (wordEl.value !== next){ const at = Math.min(next.length, cleanWord(raw.slice(0, wordEl.selectionStart ?? raw.length)).length);
@@ -996,11 +999,13 @@ function setWord(next){
   for (let k=0;k<next.length;k++) nb[k] = (prev[k]===next[k] && births[k]!==undefined) ? births[k] : now;
   births = nb; S.word = next; layoutCache = null; wordEl.rows = next.split('\n').length; persist();
 }
-S.word = cleanWord(S.word); wordEl.value = S.word; wordEl.rows = S.word.split('\n').length;
+S.word = cleanWord(typeof S.word === 'string' ? S.word : '');
+if (!S.word.trim()) S.word = DEFAULTS.word;   // a box cleared last visit must not open on a blank poster
+wordEl.value = S.word; wordEl.rows = S.word.split('\n').length;
 wordEl.addEventListener('input', () => setWord(wordEl.value));
 wordEl.addEventListener('focus', () => { editing = true; });
 wordEl.addEventListener('blur', () => { editing = false; });
-stage.addEventListener('pointerdown', (e) => {
+stage.addEventListener('click', (e) => {   // click, not pointerdown: a swipe to scroll on a phone must not pop the keyboard
   if (e.target.closest('.float')) return;
   wordEl.focus({ preventScroll:true }); const l = wordEl.value.length; wordEl.setSelectionRange(l,l);
 });
@@ -1085,7 +1090,7 @@ const toggleBtn = document.getElementById('togglePanel');
 function togglePanel(){ const c = app.classList.toggle('collapsed'); toggleBtn.setAttribute('aria-label', c ? 'Show controls' : 'Hide controls'); }
 toggleBtn.addEventListener('click', togglePanel);
 document.addEventListener('keydown', (e) => {
-  if (e.target === wordEl || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;   // the word box and the code box
   if (e.key === ' ' && !(e.target instanceof HTMLButtonElement) && e.target.type !== 'range'){ e.preventDefault(); setPlaying(!playing); }
   else if (e.key === '\\') togglePanel();
   else if ((e.key === 'r' || e.key === 'R') && !exporting) regrow();
@@ -1124,7 +1129,7 @@ function exportCanvas(){ const [W,H] = exportDims(); const c = document.createEl
 async function exportPNG(){
   note(''); busy(true, 'Preparing…');
   try {
-    await loadScript('https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js');
+    await loadScript('assets/vendor/fflate-0.8.2.js');
     const { c, W, H, x } = exportCanvas(), frames = MOT().still ? 1 : Math.round(MOT().dur*FPS), files = {}, base = fileBase();
     for (let i=0;i<frames;i++){
       render(x, W, H, i/frames, false, 0, transparentOn());
@@ -1140,7 +1145,8 @@ async function exportPNG(){
 }
 async function pickCodec(W,H){
   if (!('VideoEncoder' in window)) return null;
-  for (const codec of ['avc1.640033','avc1.640028','avc1.4D0033','avc1.42E033','avc1.42001f']){
+  // Constrained Baseline only: it cannot hold B-frames (frames out of display order), which the muxer can't store. Firefox's encoder makes them in High profile.
+  for (const codec of ['avc1.42E033','avc1.42E02A','avc1.42E028']){
     try { const s = await VideoEncoder.isConfigSupported({ codec, width:W, height:H, bitrate:12e6, framerate:FPS }); if (s.supported) return codec; } catch(e){}
   }
   return null;
@@ -1151,10 +1157,10 @@ async function exportMP4(){
     const { c, W, H, x } = exportCanvas(), frames = Math.round(MOT().dur*FPS);
     const codec = await pickCodec(W,H);
     if (!codec){ busy(false); return exportWebM(); }
-    await loadScript('https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js');
+    await loadScript('assets/vendor/mp4-muxer-5.1.3.js');
     const muxer = new Mp4Muxer.Muxer({ target:new Mp4Muxer.ArrayBufferTarget(), video:{ codec:'avc', width:W, height:H, frameRate:FPS }, fastStart:'in-memory' });
     let err = null;
-    const enc = new VideoEncoder({ output:(chunk, meta) => muxer.addVideoChunk(chunk, meta), error:(e) => { err = e; } });
+    const enc = new VideoEncoder({ output:(chunk, meta) => { try { muxer.addVideoChunk(chunk, meta); } catch(e){ err = err || e; } }, error:(e) => { err = e; } });   // a muxer error fails the export instead of saving a broken file
     enc.configure({ codec, width:W, height:H, bitrate:14e6, framerate:FPS, avc:{ format:'avc' } });
     for (let i=0;i<frames;i++){
       if (err) throw err;
@@ -1172,10 +1178,10 @@ async function exportMP4(){
   busy(false);
 }
 async function exportWebM(){
-  busy(true, 'This browser has no MP4 encoder. Recording a WebM in real time…');
+  busy(true, 'This browser has no frame-by-frame encoder. Recording the loop in real time…');
   try {
     const { c, W, H, x } = exportCanvas(), dur = MOT().dur, stream = c.captureStream(FPS);
-    const type = ['video/webm;codecs=vp9','video/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+    const type = ['video/webm;codecs=vp9','video/webm','video/mp4'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));   // Safari's recorder only makes MP4
     if (!type) throw new Error('video recording is not supported in this browser');
     const rec = new MediaRecorder(stream, { mimeType:type, videoBitsPerSecond:10e6 }), chunks = [];
     rec.ondataavailable = e => e.data.size && chunks.push(e.data);
@@ -1185,7 +1191,8 @@ async function exportWebM(){
       render(x, W, H, u, false, 0); pbar.style.width = (u*100)+'%'; ptext.textContent = `Recording ${el.toFixed(1)}s of ${dur}s`;
       if (el < dur) requestAnimationFrame(step); else res(); })(); });
     rec.stop(); await done;
-    note(await saveFile(fileBase()+'.webm', new Blob(chunks, { type:'video/webm' })));
+    const mime = type.split(';')[0];
+    note(await saveFile(fileBase()+'.'+mime.split('/')[1], new Blob(chunks, { type:mime })));
   } catch(e){ note('Export failed: '+(e && e.message ? e.message : e)+'. Try PNG frames instead.'); }
   busy(false);
 }
@@ -1328,7 +1335,7 @@ applyPalette(); sizeCanvas();
 (async () => {
   try { await Promise.race([ Promise.all([document.fonts.load(fontCss(100)), document.fonts.load(`500 12px "DM Mono"`)]), new Promise(r => setTimeout(r, 2500)) ]); } catch(e){}
   fontsReady = true; fieldCache.clear(); plantCache.clear(); layoutCache = null; statsKey = '';
-  const now = performance.now(); births = [...S.word].map((_,k)=> now + 200 + k*110);
+  const now = performance.now(); births = S.word.split('').map((_,k)=> now + 200 + k*110);
   requestAnimationFrame((t) => { lastNow = tPrev = t; tick(t); });
 })();
 window.__bloom = { S, render, layout, regrow, setWord, exportDims, RATIOS, fieldCache, plantCache, htmlSnippet, reactSnippet };   // used by test.html
